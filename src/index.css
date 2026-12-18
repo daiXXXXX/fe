@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --color-background: #fbfcff;
+  --color-foreground: #19223a;
+  --color-primary: #4656d7;
+  --color-primary-foreground: white;
+  --color-muted: #eef1fb;
+  --color-muted-foreground: #606b82;
+  --color-input: #dce1ed;
+  --color-ring: #6b77eb;
+  --color-destructive: #b62643;
+  --shadow-panel: 0 1px 3px #1d2b5e08, 0 8px 24px #26398708, 0 24px 64px #2639870c;
+}
+
+@layer base {
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:enabled { cursor: pointer; }
+  button:focus-visible, a:focus-visible {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 3px;
+  }
+
+  ::selection { background: #dce1ff; }
+}
+
+.login-surface {
+  background:
+    radial-gradient(ellipse 46% 55% at 10% 95%, #dce4ff99, transparent),
+    radial-gradient(ellipse 55% 55% at 90% 4%, #e4dcff91, transparent),
+    #f5f7fe;
+}
+
+.daix-mark {
+  position: relative;
+  display: inline-grid;
+  width: 1em;
+  height: 1em;
+  place-items: center;
+  flex: none;
+  border-radius: 36% 44% 40% 16%;
+  background: linear-gradient(145deg, #8c9aff 2%, #5967e8 46%, #3d4dc3 95%);
+  box-shadow: inset 0 .045em .065em #ffffff52, 0 .09em .18em #4656d724;
+}
+
+.daix-face {
+  position: relative;
+  width: .61em;
+  height: .42em;
+  border-radius: 1em;
+  background: #fff;
+  transform: rotate(-7deg);
+}
+
+.daix-face::before, .daix-face::after {
+  content: "";
+  position: absolute;
+  top: 27%;
+  left: 27%;
+  width: .075em;
+  height: .19em;
+  border-radius: .1em;
+  background: #3441af;
+}
+
+.daix-face::after { left: auto; right: 27%; }
+
+.composer:focus-within {
+  border-color: var(--color-ring);
+  box-shadow: 0 0 0 3px #6b77eb16, var(--shadow-panel);
+}
+
+.composer textarea { field-sizing: content; }
+
+.markdown { line-height: 1.8; overflow-wrap: anywhere; }
+.markdown > * + * { margin-top: 1em; }
+.markdown :is(h1, h2, h3, h4) { font-weight: 650; line-height: 1.4; }
+.markdown h1 { font-size: 1.45em; }
+.markdown h2 { font-size: 1.25em; }
+.markdown h3 { font-size: 1.1em; }
+.markdown a { color: var(--color-primary); text-decoration: underline; }
+.markdown ul { list-style: disc; }
+.markdown ol { list-style: decimal; }
+.markdown :is(ul, ol) { padding-left: 1.4em; }
+.markdown li + li { margin-top: .25em; }
+.markdown blockquote { padding-left: 1em; border-left: 3px solid var(--color-input); }
+.markdown code { font-size: .9em; }
+.markdown :not(pre) > code { padding: .15em .35em; border-radius: 5px; background: var(--color-muted); }
+.markdown pre {
+  padding: 1rem;
+  overflow-x: auto;
+  border-radius: 14px;
+  color: #edf0ff;
+  background: #19223a;
+  line-height: 1.55;
+}
+.markdown table { display: block; overflow-x: auto; }
+.markdown :is(th, td) { padding: .45em .7em; border: 1px solid var(--color-input); }
