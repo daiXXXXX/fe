@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import axios from 'axios'
 import { ArrowUp, CircleAlert, LogOut, SquarePen } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { getRun, startRun } from '@/api/chat'
 import { Mark } from '@/components/mark'
 import { Button } from '@/components/ui/button'
+import { useChat } from '@/hooks/use-chat'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
-
-type Turn = { id: string; prompt: string; reply?: string; failed?: boolean }
 
 export function ChatPage() {
   const [conversation, setConversation] = useState(0)
@@ -37,58 +33,21 @@ export function ChatPage() {
 }
 
 function Conversation() {
-  const [turns, setTurns] = useState<Turn[]>([])
+  const { turns, busy, sending, error, clearError, send, reconnect } = useChat()
   const [draft, setDraft] = useState('')
-  const [sessionId, setSessionId] = useState<string>()
   const input = useRef<HTMLTextAreaElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
-  const last = turns.at(-1)
-  const pending = last && last.reply === undefined && !last.failed ? last : undefined
-
-  const send = useMutation({
-    mutationFn: startRun,
-    onSuccess(run, { prompt }) {
-      setSessionId(run.session_id)
-      setTurns(current => [...current, { id: run.workflow_id, prompt }])
-      setDraft('')
-    },
-    retry: false,
-  })
-
-  const result = useQuery({
-    queryKey: ['run', pending?.id],
-    queryFn: ({ signal }) => getRun(pending!.id, signal),
-    enabled: !!pending,
-    refetchInterval: query => {
-      if (query.state.status === 'error') return false
-      return query.state.data?.status === 'running' ? 1200 : false
-    },
-    retry: 1,
-    gcTime: 0,
-  })
-
-  useEffect(() => {
-    const data = result.data
-    if (!pending || !data || data.status === 'running') return
-    const reply = data.status === 'completed' ? data.result : undefined
-    setTurns(current => current.map(turn =>
-      turn.id === pending.id ? { ...turn, reply, failed: !reply } : turn,
-    ))
-  }, [pending, result.data])
+  const empty = turns.length === 0
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
-  }, [turns, result.isError])
-
-  const busy = send.isPending || !!pending
-  const empty = turns.length === 0
-  const sendStatus = axios.isAxiosError(send.error) ? send.error.response?.status : undefined
+  }, [turns])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const prompt = draft.trim()
     if (!prompt || busy) return
-    send.mutate({ prompt, session_id: sessionId })
+    send(prompt, { onSuccess: () => setDraft('') })
     input.current?.focus()
   }
 
@@ -110,21 +69,24 @@ function Conversation() {
                 <div className="flex items-start gap-3 sm:gap-4">
                   <Mark className="mt-1 text-[26px]" />
                   <div className="min-w-0 flex-1">
-                    {turn.failed ? (
-                      <p role="alert" className="text-destructive">这次没有收到回答，请重新提问。</p>
-                    ) : turn.reply !== undefined ? (
+                    {turn.reply && (
                       <div className="markdown">
                         <Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{turn.reply}</Markdown>
                       </div>
-                    ) : result.isError ? (
+                    )}
+                    {turn.status === 'streaming' && !turn.reply && (
+                      <p className="text-muted-foreground motion-safe:animate-pulse">思考中…</p>
+                    )}
+                    {turn.status === 'failed' && (
+                      <p role="alert" className="text-destructive">未能收到完整回答，请重新提问。</p>
+                    )}
+                    {turn.status === 'disconnected' && (
                       <div role="alert" className="flex flex-wrap items-center gap-1 text-sm">
-                        暂时无法获取回答。
-                        <Button variant="ghost" className="text-primary" disabled={result.isFetching} onClick={() => result.refetch()}>
-                          重新查询
+                        回答连接已中断。
+                        <Button variant="ghost" className="text-primary" onClick={reconnect}>
+                          重新连接
                         </Button>
                       </div>
-                    ) : (
-                      <p className="text-muted-foreground motion-safe:animate-pulse">思考中…</p>
                     )}
                   </div>
                 </div>
@@ -138,12 +100,12 @@ function Conversation() {
         <form onSubmit={submit} className="composer mx-auto max-w-[740px] rounded-3xl border border-input bg-white p-3 shadow-panel">
           <label className="sr-only" htmlFor="message">发送给 Daix 的消息</label>
           <textarea
-            id="message" rows={2} ref={input} value={draft} readOnly={send.isPending}
+            id="message" rows={2} ref={input} value={draft} readOnly={sending}
             className="block max-h-48 min-h-16 w-full resize-none px-2 pt-1 text-base leading-6 outline-none placeholder:text-slate-400"
             placeholder="问问 Daix，或粘贴一段代码…"
             onChange={event => {
               setDraft(event.target.value)
-              if (send.isError) send.reset()
+              if (error) clearError()
             }}
             onKeyDown={event => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
@@ -158,12 +120,10 @@ function Conversation() {
             </Button>
           </div>
         </form>
-        {send.isError && (
+        {error && (
           <div role="alert" className="mx-auto mt-3 flex max-w-[740px] items-center gap-2 text-sm text-destructive">
             <CircleAlert size={16} />
-            {sendStatus === 404 ? '对话已失效，请开启新对话。'
-              : sendStatus === 409 ? '上一条消息仍在处理，请稍后重试。'
-              : '消息发送失败，请检查连接后重试。'}
+            {error}
           </div>
         )}
       </div>
